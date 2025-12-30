@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>ROYAL-RP | Ultimate Management & War</title>
+    <style>
+        :root {
+            --bg: #05070a; --panel: #10141b; --border: #262c36;
+            --text: #c9d1d9; --blue: #388bfd; --gold: #e3b341; --green: #2ea043; --red: #f85149; --war: #6e40c9;
+        }
+        body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', sans-serif; margin: 0; display: flex; height: 100vh; overflow: hidden; }
+
+        /* --- SIDEBAR --- */
+        #sidebar { width: 360px; background: var(--panel); border-right: 1px solid var(--border); display: flex; flex-direction: column; z-index: 100; }
+        .tabs { display: flex; background: #010409; border-bottom: 1px solid var(--border); }
+        .tab-btn { flex: 1; padding: 12px; border: none; background: none; color: #8b949e; cursor: pointer; font-size: 0.7em; font-weight: bold; }
+        .tab-btn.active { color: var(--blue); border-bottom: 2px solid var(--blue); background: rgba(56, 139, 253, 0.05); }
+
+        .pane { display: none; padding: 15px; flex: 1; overflow-y: auto; }
+        .pane.active { display: block; }
+
+        .build-item { 
+            background: #1c2128; border: 1px solid var(--border); border-radius: 8px; 
+            padding: 10px; margin-bottom: 8px; cursor: pointer; display: flex; align-items: center; gap: 12px; transition: 0.1s;
+        }
+        .build-item:hover { border-color: var(--blue); transform: translateX(5px); }
+        .build-item.selected { border: 2px solid var(--gold); background: #21262d; }
+        .b-icon { font-size: 24px; width: 35px; text-align: center; }
+
+        /* --- VIEWPORT --- */
+        #viewport { flex: 1; position: relative; background: #000; overflow: hidden; }
+        #world { position: absolute; width: 3000px; height: 3000px; background: #0d1117; background-image: radial-gradient(#1b1f27 1px, transparent 1px); background-size: 50px 50px; }
+        
+        .road { position: absolute; width: 50px; height: 50px; background: #21262d; z-index: 1; border: 0.1px solid #161b22; }
+        .building { position: absolute; width: 55px; height: 55px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 26px; transform: translate(-50%, -50%); z-index: 10; border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 4px 10px rgba(0,0,0,0.5); }
+        .citizen { position: absolute; width: 7px; height: 7px; background: #fff; border-radius: 50%; box-shadow: 0 0 8px #fff; transition: all 2s linear; z-index: 20; pointer-events: none; }
+
+        /* --- UI ELEMENTS --- */
+        header { 
+            position: absolute; top: 15px; left: 15px; right: 15px; 
+            background: rgba(1, 4, 9, 0.9); backdrop-filter: blur(10px);
+            padding: 12px; border-radius: 8px; border: 1px solid var(--border);
+            display: flex; justify-content: space-around; z-index: 1000;
+        }
+        .stat-item { text-align: center; }
+        .stat-item b { display: block; color: var(--gold); font-size: 1.1em; }
+        .stat-item small { font-size: 0.7em; color: #8b949e; text-transform: uppercase; }
+
+        #war-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(248, 81, 73, 0.15); pointer-events: none; display: none; border: 8px solid var(--red); z-index: 500; animation: flash 0.5s infinite; }
+        @keyframes flash { 0% { opacity: 0.5; } 50% { opacity: 1; } 100% { opacity: 0.5; } }
+
+        .btn-action { width: 100%; padding: 12px; border-radius: 6px; border: none; font-weight: bold; cursor: pointer; margin-top: 10px; transition: 0.2s; }
+        #danger-bar { width: 100%; height: 8px; background: #30363d; border-radius: 4px; margin: 10px 0; overflow: hidden; }
+        #danger-fill { height: 100%; background: var(--red); width: 0%; transition: 0.5s; }
+    </style>
+</head>
+<body>
+
+<div id="war-overlay"></div>
+
+<aside id="sidebar">
+    <div style="padding: 15px; font-weight: bold; color: var(--blue); border-bottom: 1px solid var(--border);">ROYAL-RP : ULTIMATE</div>
+    
+    <div class="tabs">
+        <button class="tab-btn active" onclick="showTab('build')">Urbanisme</button>
+        <button class="tab-btn" onclick="showTab('war')">Militaire</button>
+        <button class="tab-btn" onclick="showTab('stats')">Économie</button>
+    </div>
+    
+    <div id="pane-build" class="pane active">
+        <div class="build-item" style="border: 2px dashed #8b949e" onclick="selectItem('road')" id="btn-road">
+            <div class="b-icon">🛣️</div>
+            <div><b>Route</b><br><small>10€ | Guide les citoyens</small></div>
+        </div>
+        <div id="menu-build"></div>
+    </div>
+    
+    <div id="pane-war" class="pane">
+        <h3 style="color:var(--red)">Menace d'Invasion</h3>
+        <div id="danger-bar"><div id="danger-fill"></div></div>
+        <p style="font-size: 0.8em; color: gray;">Si la barre atteint 100%, l'ennemi attaque votre ville.</p>
+        
+        <div style="background: #161b22; padding: 15px; border-radius: 8px; margin-top: 15px;">
+            <p>🪖 Divisions: <span id="w-soldiers" style="color:white; font-weight:bold;">0</span></p>
+            <p>🔫 Stock Armes: <span id="w-arms" style="color:white; font-weight:bold;">0</span></p>
+            <button class="btn-action" style="background:var(--war); color:white;" onclick="recruitSoldier()">RECRUTER 1 SOLDAT<br><small>(-1 Citoyen, -1 Arme)</small></button>
+        </div>
+    </div>
+
+    <div id="pane-stats" class="pane">
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+            <div style="background:#161b22; padding:10px; border-radius:5px;"><small>Métal</small><br><b id="s-metal">0</b></div>
+            <div style="background:#161b22; padding:10px; border-radius:5px;"><small>Énergie</small><br><b id="s-elec">0/0</b></div>
+            <div style="background:#161b22; padding:10px; border-radius:5px;"><small>Eau</small><br><b id="s-water">0/0</b></div>
+            <div style="background:#161b22; padding:10px; border-radius:5px;"><small>Bonheur</small><br><b id="s-happy">100%</b></div>
+        </div>
+        <div id="log" style="font-size:0.75em; height:200px; overflow-y:auto; background:#000; padding:10px; color:#8b949e; margin-top:15px; border-radius:5px; border:1px solid var(--border);"></div>
+    </div>
+
+    <div style="padding: 15px; border-top: 1px solid var(--border);">
+        <button class="btn-action" style="background:#30363d; color:white;" onclick="toggleFS()">🖥️ PLEIN ÉCRAN</button>
+        <button class="btn-action" style="background:var(--green); color:white; font-size:1.1em;" onclick="nextTurn()">PASSER LE TOUR ⚡</button>
+    </div>
+</aside>
+
+<main id="viewport">
+    <header>
+        <div class="stat-item"><b id="h-money">3000</b><small>💰 Budget</small></div>
+        <div class="stat-item"><b id="h-pop">0</b><small>👥 Citoyens</small></div>
+        <div class="stat-item"><b id="h-mats">0</b><small>🧱 Métal</small></div>
+        <div class="stat-item"><b id="h-arms">0</b><small>🔫 Armes</small></div>
+        <div class="stat-item"><b id="h-soldiers">0</b><small>🪖 Armée</small></div>
+    </header>
+    <div id="world" onmousedown="startAction(event)"></div>
+</main>
+
+<script>
+    const DATA = {
+        house:   { n: "Maison", icon: "🏠", cost: 150, color: "#388bfd", pop: 20, elec: 5, water: 5 },
+        power:   { n: "Centrale", icon: "⚡", cost: 600, color: "#ffea00", elecProd: 150, jobs: 10 },
+        water:   { n: "Pompage", icon: "💧", cost: 500, color: "#00d4ff", waterProd: 150, elec: 20, jobs: 8 },
+        mine:    { n: "Mine", icon: "⛏️", cost: 450, color: "#8b949e", metalProd: 12, elec: 15, jobs: 15 },
+        armory:  { n: "Usine d'Armes", icon: "🔫", cost: 700, color: "#f85149", armsProd: 6, metalNeed: 6, elec: 35, jobs: 20 },
+        factory: { n: "Usine Civile", icon: "🏭", cost: 500, color: "#a371f7", income: 350, elec: 25, jobs: 25 },
+        mall:    { n: "Centre Commercial", icon: "🛒", cost: 1200, color: "#e3b341", jobs: 80, income: 600, elec: 40 },
+        port:    { n: "Port Cargo", icon: "🚢", cost: 900, color: "#0077be", jobs: 40, income: 800 },
+        police:  { n: "Commissariat", icon: "👮", cost: 400, color: "#1f6feb", safety: 40, jobs: 12, elec: 10 },
+        barracks:{ n: "Caserne", icon: "🎖️", cost: 600, color: "#6e40c9", safety: 60, jobs: 10, elec: 15 }
+    };
+
+    let game = {
+        money: 3000, pop: 0, metal: 0, arms: 0, soldiers: 0, 
+        elecProd: 0, elecNeed: 0, waterProd: 0, waterNeed: 0,
+        happy: 100, danger: 0, buildings: [], roads: [], citizens: [], 
+        selected: null, turn: 1
+    };
+
+    function init() {
+        const menu = document.getElementById('menu-build');
+        for(let k in DATA) {
+            menu.innerHTML += `
+                <div class="build-item" id="btn-${k}" onclick="selectItem('${k}')">
+                    <div class="b-icon">${DATA[k].icon}</div>
+                    <div><b>${DATA[k].n}</b><br><small>${DATA[k].cost}€</small></div>
+                </div>`;
+        }
+        setInterval(moveCitizens, 3000);
+    }
+
+    function selectItem(k) {
+        game.selected = k;
+        document.querySelectorAll('.build-item').forEach(el => el.classList.remove('selected'));
+        if(k === 'road') document.getElementById('btn-road').classList.add('selected');
+        else document.getElementById('btn-'+k).classList.add('selected');
+    }
+
+    function startAction(e) {
+        const rect = document.getElementById('world').getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+
+        if(game.selected === 'road') {
+            const rx = Math.floor(x/50)*50; const ry = Math.floor(y/50)*50;
+            if(!game.roads.includes(`${rx},${ry}`)) {
+                game.roads.push(`${rx},${ry}`);
+                const r = document.createElement('div'); r.className='road';
+                r.style.left=rx+'px'; r.style.top=ry+'px';
+                document.getElementById('world').appendChild(r);
+                game.money -= 10;
+            }
+        } else if(game.selected) {
+            let b = DATA[game.selected];
+            if(game.money >= b.cost) {
+                game.money -= b.cost;
+                let bId = Math.random();
+                game.buildings.push({...b, x, y, id: bId});
+                const el = document.createElement('div');
+                el.className = 'building'; el.style.left = x+'px'; el.style.top = y+'px';
+                el.style.backgroundColor = b.color; el.innerHTML = b.icon;
+                el.id = 'bld-' + bId;
+                document.getElementById('world').appendChild(el);
+                if(b.pop) { game.pop += b.pop; for(let i=0; i<3; i++) spawnCitizen(x, y); }
+                updateUI();
+            }
+        }
+    }
+
+    function spawnCitizen(x, y) {
+        const c = document.createElement('div'); c.className = 'citizen';
+        c.style.left = x+'px'; c.style.top = y+'px';
+        document.getElementById('world').appendChild(c);
+        game.citizens.push(c);
+    }
+
+    function moveCitizens() {
+        game.citizens.forEach(c => {
+            let target;
+            if(game.roads.length > 0 && Math.random() > 0.3) {
+                let rKey = game.roads[Math.floor(Math.random() * game.roads.length)].split(',');
+                target = { x: parseInt(rKey[0])+25, y: parseInt(rKey[1])+25 };
+            } else {
+                target = { x: parseFloat(c.style.left) + (Math.random()-0.5)*300, y: parseFloat(c.style.top) + (Math.random()-0.5)*300 };
+            }
+            c.style.left = Math.max(0, Math.min(2950, target.x)) + 'px';
+            c.style.top = Math.max(0, Math.min(2950, target.y)) + 'px';
+        });
+    }
+
+    function recruitSoldier() {
+        if(game.pop > 5 && game.arms > 0) {
+            game.pop--; game.arms--; game.soldiers++;
+            addLog("Une nouvelle unité militaire a été formée.");
+            updateUI();
+        } else addLog("Recrutement impossible : population ou armes insuffisantes.");
+    }
+
+    function nextTurn() {
+        game.turn++;
+        let mP=0, aP=0, eN=0, eP=0, wN=0, wP=0, mN=0, inc=0;
+        
+        game.buildings.forEach(b => {
+            eP += (b.elecProd||0); eN += (b.elec||0);
+            wP += (b.waterProd||0); wN += (b.water||0);
+            mP += (b.metalProd||0);
+            inc += (b.income||0);
+            if(game.metal >= (b.metalNeed||0)) {
+                aP += (b.armsProd||0); mN += (b.metalNeed||0);
+            }
+        });
+
+        game.elecProd = eP; game.elecNeed = eN;
+        game.waterProd = wP; game.waterNeed = wN;
+        game.metal = Math.max(0, game.metal + mP - mN);
+        game.arms += aP;
+        game.money += inc + (game.pop * 5) - (game.soldiers * 15);
+        
+        // IA Menace
+        game.danger += Math.floor(Math.random() * 12);
+        if(game.danger >= 100) triggerInvasion();
+
+        updateUI();
+        addLog(`Tour ${game.turn} : Budget +${inc + game.pop*5}€ | Métal +${mP}`);
+    }
+
+    function triggerInvasion() {
+        const overlay = document.getElementById('war-overlay');
+        overlay.style.display = 'block';
+        let enemyPower = Math.floor(Math.random() * 40) + 10;
+        addLog(`🚨 ALERTE : Attaque ennemie ! Force adverse : ${enemyPower}`);
+
+        if(game.soldiers >= enemyPower) {
+            let losses = Math.floor(enemyPower / 2);
+            game.soldiers -= losses;
+            game.danger = 0;
+            addLog(`VÉRDICT : Victoire ! ${losses} divisions perdues.`);
+        } else {
+            let damage = Math.floor(Math.random() * 4) + 1;
+            for(let i=0; i<damage; i++) {
+                if(game.buildings.length > 0) {
+                    let idx = Math.floor(Math.random() * game.buildings.length);
+                    let b = game.buildings[idx];
+                    document.getElementById('bld-' + b.id).remove();
+                    game.buildings.splice(idx, 1);
+                }
+            }
+            game.money = Math.max(0, game.money - 800);
+            game.pop = Math.max(0, game.pop - 20);
+            game.danger = 40;
+            game.happy -= 25;
+            addLog(`VÉRDICT : Défaite cuisante. Votre ville a été dévastée.`);
+        }
+        setTimeout(() => { overlay.style.display = 'none'; }, 4000);
+        updateUI();
+    }
+
+    function updateUI() {
+        document.getElementById('h-money').innerText = game.money + "€";
+        document.getElementById('h-pop').innerText = game.pop;
+        document.getElementById('h-mats').innerText = game.metal;
+        document.getElementById('h-arms').innerText = game.arms;
+        document.getElementById('h-soldiers').innerText = game.soldiers;
+        document.getElementById('w-soldiers').innerText = game.soldiers;
+        document.getElementById('w-arms').innerText = game.arms;
+        document.getElementById('s-metal').innerText = game.metal;
+        document.getElementById('s-elec').innerText = `${game.elecNeed}/${game.elecProd}`;
+        document.getElementById('s-water').innerText = `${game.waterNeed}/${game.waterProd}`;
+        document.getElementById('s-happy').innerText = game.happy + "%";
+        document.getElementById('danger-fill').style.width = game.danger + "%";
+    }
+
+    function addLog(m) {
+        const l = document.getElementById('log');
+        l.innerHTML = `<div>[T-${game.turn}] ${m}</div>` + l.innerHTML;
+    }
+
+    function showTab(id) {
+        document.querySelectorAll('.pane, .tab-btn').forEach(el => el.classList.remove('active'));
+        document.getElementById('pane-'+id).classList.add('active');
+        event.target.classList.add('active');
+    }
+
+    function toggleFS() {
+        if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+        else document.exitFullscreen();
+    }
+
+    init();
+</script>
+</body>
+</html>
